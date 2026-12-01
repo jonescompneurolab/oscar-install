@@ -2,13 +2,17 @@
 
 For any students/researchers who need to use HNN-Core on Brown's Oscar supercomputing environment, this repository should have everything they need to get started.
 
+As of 2026-12-01, this guide has been rewritten to no longer use Anaconda / `conda` and instead use the much more user-friendly [`uv` Python package version and environment manager](https://docs.astral.sh/uv/). `uv` is not only supported on OSCAR but in fact most of CCV has already transitioned to using `uv` instead of `conda`. **If you are reading this after 2026-12-01 and therefore after the HNN-Core v1.0.0 update, it is recommended that you follow the new instructions to reinstall HNN-Core on OSCAR**. The instructions, and the setup/scripts, are *much* simpler than they were before!
+
+If you run into any issues with this guide or don't understand something, please reach out to Austin!
+
 # Step 0: Register for an Oscar account
 
 First, go to this page on our lab's Notion to find out how to sign up for an Oscar account: <https://www.notion.so/jonescompneurolab/Oscar-Guide-651fd55a117a41fc998b7c9a62f302b2> .
 
 # Step 1: Connect to Oscar
 
-All the below commands should be run from the "command line" using Oscar, not on your local computer. The easiest way to connect is either through an SSH session ([Oscar instructions here](https://docs.ccv.brown.edu/oscar/connecting-to-oscar/ssh)) or going to [Oscar's "OpenOnDemand" portal here](https://ood.ccv.brown.edu/pun/sys/dashboard) and launching a "Desktop" session. If you do a Desktop session, you can click the "Terminal Emulator" program at the bottom of the screen to start a terminal; that's where you should enter the commands. See [this guide](https://docs.ccv.brown.edu/oscar/connecting-to-oscar/open-ondemand/desktop-app-vnc) for more details on using the "Desktop" app, including how to enable copying and pasting.
+All the below commands should be run from the "command line" using Oscar, not on your local computer. The easiest way to connect is either through an SSH session ([Oscar instructions here](https://docs.ccv.brown.edu/oscar/connecting-to-oscar/ssh)) or going to [Oscar's "OpenOnDemand" portal here](https://ood.ccv.brown.edu/pun/sys/dashboard) and launching a "Desktop" session. If you do a Desktop session, you can click the "Terminal Emulator" program at the bottom of the screen to start a terminal; that's where you should enter the commands. See [this guide](https://docs.ccv.brown.edu/oscar/connecting-to-oscar/open-ondemand/desktop-app-vnc) for more details on using the "Desktop" app, including how to enable copying and pasting (you have to click the tab on the left side of the screen, paste from your local computer into the window, and then paste again inside the OoD Desktop. It's kind of annoying.)
 
 # Step 2: Setup your Github config on Oscar
 
@@ -29,107 +33,137 @@ ssh-keygen -t ed25519 -C "jane@example.com"
 
 Make sure you use a passphrase, and make sure to write it down. When you run future git commands that interact with Github (such as `git clone` or `git pull`), you will need to provide your passphrase.
 
-Once you have created your new SSH key, you need to add the *public* part of the key to Github using the Github website. The instructions can be found here: <https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account>. Essentially, you need to copy the text inside the file `~/.ssh/id_ed25519.pub` from your Oscar account into a "New SSH key" tied to your Github account. The "public" part of your key is in the file that ends in `.pub` e.g. `~/.ssh/id_ed25519.pub`, while the "private" part of your key is the file that has the same name except it has not file extension, e.g. `~/.ssh/id_ed25519`. You should upload the "public" part of your key, but not the "private" part.
+Once you have created your new SSH key, you need to add the *public* part of the key to Github using the Github website. The instructions can be found here: <https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account>. Essentially, you need to copy the text inside the file `~/.ssh/id_ed25519.pub` from your Oscar account into a "New SSH key" tied to your Github account. The "public" part of your key is in the file that ends in `.pub` e.g. `~/.ssh/id_ed25519.pub`, while the "private" part of your key is the file that has the same name except it does not have a `.pub` file extension, e.g. `~/.ssh/id_ed25519`. You should upload the "public" part of your key, but not the "private" part.
 
 # Step 3: Uninstall local hidden installations
 
-Before we create the HNN conda environment, we need to make sure you *don't* have a certain folder available. Sometimes, especially if you already have existing Python environments, the presence of this folder causes issues later when we install our HNN environments.
+You can skip this step if you already know what you're doing, in which case do the remaining steps in a *new* environment.
+
+Before we create the HNN environment, we need to make sure you *don't* have a certain folder available. Sometimes, especially if you already have pre-existing Python environments, the presence of this folder causes issues later when we install our HNN environments.
 
 Move into your home directory, and rename the `.local` to a different name. You can do this using the following:
 
-```
+```bash
 cd ~
 mv .local dot-local-backup
 ```
 
-However, if **you already have existing Python virtual environments** that you need to keep and use, this step may cause them to stop working! One strategy could be that you manually rename the `.local` folder whenever you need to switch between your HNN environment and your other ones. If this is an issue for you, contact Austin and he can help you figure out a solution for both cases.
+However, if **you already have existing Python virtual environments** that you need to keep and use, this step may cause them to stop working!
 
-# Step 4: Download this repository
+# (Optional) Step 4: Clean your conda environments
 
-Now that you've setup Github access from inside Oscar, you need to download the scripts in this repository. Run the following command, which will move to your "home" directory and create a folder named `oscar-install` there. If you want, you can download the repository anywhere, but it is recommended to put it in your home directory for reasons we'll see soon.
+We will be switching from Anaconda / `conda` to `uv`, so if possible, it is recommended (but not required) that you remove your `conda` configuration and environments on OSCAR. If are new to OSCAR or just unsure, then you can skip this step.
+
+1. Run the following command to enable `conda` commands:
 
 ```
+module load miniforge3
+```
+
+2. You can see your list of installed Conda environments using
+
+```
+conda env list
+```
+
+3. If you have any existing HNN conda environments from previous installations, you should delete them using the following:
+
+```
+conda env remove -n <name>
+```
+
+For example, if you have previously been using the Conda environment named `hnn-core-conda-env`, then you should delete this by running the following
+
+```
+conda env remove -n hnn-core-conda-env
+```
+
+This will take a few minutes.
+
+4. Finally, Use the "Text Editor" program to open the file at `~/.bashrc` (and `~/.zshrc` depending on your default shell) and remove any lines that automatically load `conda`. If you don't have any files by those names then continue on.
+
+# Step 5: Change file limit
+
+1. Open the files in your Home directory using the file explorer.
+
+2. Go to "View" and make sure "Show Hidden Files" is checked.
+
+3. Open the file `.bashrc` (note that it starts with a dot). If you don't have a file by that name, then create one (make sure to include the dot!).
+
+4. Add the following line to the bottom of that file:
+
+```
+ulimit -l unlimited
+```
+
+You can now close the file and the file explorer.
+
+# Step 6: Download `hnn-core` source code
+
+Next, we want to "clone" or download the Git repository that contains all the code for HNN-Core. Run the following command:
+
+```bash
 cd ~
-git clone git@github.com:jonescompneurolab/oscar-install
+git clone git@github.com:jonescompneurolab/hnn-core
 ```
 
-Next, enter this new directory you've downloaded, by running the following command:
+This will download the code into a new directory located `~/hnn-core` if it doesn't exist already. You will probably be asked for your SSH key passphrase that you entered previously. The rest of this guide **assumes** your HNN-Core source code is located at `~/hnn-core`; you should change the commands and scripts appropriately if you have it at a different location!
 
-```
-cd oscar-install
-```
+Note that if you are working with a colleague, and that colleague needs you to use a custom "branch", "fork", or version of HNN-Core, then you will need to follow additional directions from that colleague (ask Austin for help if you're unsure!!!).
 
-# Step 5, Option 1: Create the `hnn-core-conda-env` Miniconda virtual environment
+If you already have a directory at `~/hnn-core`, then it is assumed you either know what you're doing, or that that directory is a copy of the HNN-Core source code. If so, then you should run the following commands in order to update your code: `cd ~/hnn-core ; git pull origin`. Again, if you run into problems, contact Austin!
 
-Let's use Miniconda (aka Anaconda) to create an environment with HNN-Core, all its features including MPI parallelism, and Jupyter notebooks/Lab. Run the following command, which will take a few minutes (make sure to `source` it, don't simply execute it):
+# Step 7: Download and install `uv`
 
-```
-source create-hnn-core-conda-env.sh
-```
+Next, instead of using Anaconda / `conda`, we're going to download the much easier to use `uv`. First, make sure that we are NOT in a `conda` environment using:
 
-That's it! Assuming you got no errors, the environment has been created and HNN has been installed. The next time you need to re-activate the environment, such as when you start a brand-new Desktop session, you can use the following command to do so:
-
-```
-source ~/oscar-install/activate-hnn-core-conda-env.sh
+```bash
+conda deactivate ; conda deactivate
 ```
 
-You can run that command from anywhere, and it will give you access to the environment in whatever command line you're using (SSH, Desktop app Terminal Emulator, etc.). Note that the above assumes you downloaded `oscar-install` into your home directory like in the previous step; if you downloaded it to a different location, then you need to update the path to the script accordingly.
+If you get `conda: command not found... Install package 'conda' to provide command 'Copy'?` then hit N for NO.
 
-To leave the environment, run `conda deactivate`, or simply close the window/SSH session you are using.
+Next, paste the following:
 
-If you ever need to rebuild your environment, then you can delete the current one by activating the environment, running `conda deactivate`, then `conda env remove -n hnn-core-conda-env`, then starting this step over again.
-
-# Step 5, Option 2: Create the `hnn-core-conda-pfc-env` Miniconda virtual environment
-
-Note that you ONLY need to do this step if Darcy explicitly told you to.
-
-These commands do the same thing as above, except that they create an environment called `hnn-core-conda-pfc-env`, which includes an install of Darcy's custom version of HNN-Core using a branch called `PFC_new` from here: <https://github.com/darcywaller/hnn-core/tree/PFC_new>. Run the following to create the environment
-
-```
-source create-hnn-core-conda-pfc-env.sh
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-That's it! Assuming you got no errors, the environment has been created and HNN has been installed. The next time you need to re-activate the environment, such as when you start a brand-new Desktop session, you can use the following command to do so:
+# Step 8: Create, Install, and Test HNN-Core `uv` Python environment
 
-```
-source ~/oscar-install/activate-hnn-core-conda-pfc-env.sh
-```
+Next, copy and paste the following. This will use `uv` to download Python 3.12, enter `~/hnn-core`, create a Python 3.12 environment *inside that directory* (located at `~/hnn-core/.venv`), install the local version of HNN-Core's source code, then run a test simulation to make sure that the code is installed correctly:
 
-# Step 5, Option 3: Create the `hnn-core-conda-custom-source-env` Miniconda virtual environment
-
-You ONLY need to do this step if you have to use a custom version of HNN code, such as from your own fork, the main `master` development version, or somewhere else.
-
-First, you should open the file `create-hnn-core-conda-custom-source-env.sh` and edit the file to use whichever fork or version you want.
-
-Then, source the file in order to create your environment, which will download the fork into a local copy of the code stored at `~/oscar-install/hnn-core`:
-
-```
-source create-hnn-core-conda-custom-source-env.sh
-```
-
-That's it! Assuming you got no errors, the environment has been created and HNN has been installed. The next time you need to re-activate the environment, such as when you start a brand-new Desktop session, you can use the following command to do so:
-
-```
-source ~/oscar-install/activate-hnn-core-conda-custom-source-env.sh
+```bash
+uv python install 3.12
+cd ~/hnn-core
+uv venv -p 3.12
+source .venv/bin/activate
+hash -r
+uv pip install --editable ".[dev]"
+python -c "
+from hnn_core import neymotin_2020_model, MPIBackend, simulate_dipole
+with MPIBackend(n_procs=2):
+    simulate_dipole(neymotin_2020_model(), tstop=20)
+print('--> SUCCESS: The test worked')"
 ```
 
-# Step 6: Testing
+This will create a new environment at `~/hnn-core/.venv`. Every time time you start up a new OpenOnDemand Desktop **or a new Interactive job**, and want to execute some Python code using HNN-Core or run the GUI, you will need to run the following command once in your Terminal window:
 
-If you want to test that NEURON can talk to MPI successfully (which HNN-Core needs if you are using multiple CPU cores), run the following:
-
-```
-source test-nrn-mpiexec.sh
+```bash
+source ~/hnn-core/.venv/bin/activate
 ```
 
-Which should spit out several lines saying "Hello from proc" and then a number.
+Afterwards, if you ever want to instead use a *different* Python virtual environment elsewhere, then you should either open a new Terminal window or "de-activate" this environment using:
 
-If you want to test that HNN-Core `MPIBackend` support works in your environment, first *get an allocation with multiple cores* such as a Desktop session, then run the following:
-
-```
-python test_mpi_sim.py
+```bash
+deactivate
 ```
 
-# Step 7: Using the environment(s)
+That *should* be it! Austin is still in the process of testing, but is potentially all the commands you will strictly need to run HNN-Core on OSCAR (v1.0.0 or later).
+
+Note that `uv` and `venv` environments are *located in a directory* unlike `conda` environments, which are system wide. Ergo, you must use an activate script located in a particular location to activate `uv` environments (e.g. the script at `~/hnn-core/.venv/bin/activate`).
+
+# Step 9: Using the environment(s)
 
 This section is a work in progress.
 
@@ -145,8 +179,6 @@ To use the the **HNN-Core GUI on Oscar** ([see example GUI tutorial here](https:
 - Run the command `hnn-gui`.
 - The GUI should then open in the browser inside your Desktop session after a few seconds.
 - If you are using the GUI, you can increase the "Cores" setting to `N-1` where `N` is the number of Cores you requested. This will greatly speed up your simulations.
-
-Note that HNN-Core GUI only works in the `hnn-core-conda-env` environment, not the `hnn-core-conda-pfc-env` environment.
 
 ### Jupyter
 
@@ -165,64 +197,50 @@ If the latency (lag) of the Desktop app is too much for you, then you may get be
 
 Unfortunately, the "Basic Jupyter Notebook with Anaconda" and "Jupyter Notebook for Python Environemnts" apps from [Oscar OpenOnDemand](https://ood.ccv.brown.edu/pun/sys/dashboard/) do *not* appear to work with our environments. This is currently being investigated.
 
+# (Optional) Step 10: Use OSCAR-specific modules
 
-# Changelog: Transitioning after 2026-January OSCAR update
+TODO test slurm submission etc.
 
-Note: Getting HNN working on OSCAR after the 2026-January update is still in "beta" and in the process of testing. If you run into any problems, please let Austin know.
+Austin is still testing these additional steps, but it may be possible to have your simulations run slightly faster (unclear how much) by replacing our use of `pip`'s `openmpi` package with OSCAR's custom-compiled modules of MPI. If you want to try this "experimental" feature, then enter your environment and uninstall the `pip` `openmpi` package using the following:
 
-### Transition Step 1. Enabling `ulimit` changes
-
-1. Start a new OoD Desktop session.
-2. Open the files in your Home directory using the file explorer.
-3. Go to "View" and make sure "Show Hidden Files" is checked.
-4. Open the file `.bashrc` (note that it starts with a dot). If you don't have a file by that name, then create one (make sure to include the dot!).
-5. Add the following line to the bottom of that file:
-
-```
-ulimit -l unlimited
+```bash
+cd ~/hnn-core
+source .venv/bin/activate
+uv pip uninstall openmpi
 ```
 
-You can now close the file and the file explorer.
+Then load the latest MPI module using the following command:
 
-### Transition Step 2. Download the latest scripts
-
-1. Now open a new Terminal window (don't use an existing one).
-2. Move to where you downloaded the `oscar-install` repo, which you can probably do with the command `cd ~/oscar-install`.
-3. Run `git stash` which will save any changes or customizations you have made into a "stash" that you can re-apply later (see https://www.atlassian.com/git/tutorials/saving-changes/git-stash for more details on that, Austin can also help you with that on request).
-4. Update your version of this repo by running `git pull origin`.
-
-### Transition Step 3. Clean your conda environments
-
-1. Run the following command to enable `conda` commands:
-```
-module load miniforge3
-```
-2. You can see your list of installed Conda environments using
-```
-conda env list
-```
-3. If you have any existing HNN conda environments from previous installations, you should delete them using the following:
-```
-conda env remove -n <name>
-```
-For example, if you have previously been using the Conda environment named `hnn-core-conda-env`, then you should delete this by running the following
-```
-conda env remove -n hnn-core-conda-env
-```
-This will take a few minutes.
-
-### Transition Step 4. Re-Create your Conda environments
-
-From here, you can follow the original installation guide above, starting with Step 5 where you create and activate your environments. For example, to make the updated `hnn-core-conda-env` environment, you can run the same commands that you ran originally. So, you could create this environment using
-
-```
-source create-hnn-core-conda-env.sh
+```bash
+module load hpcx-mpi/2.25.1s-le4f
 ```
 
-And then re-activate the environment in the future.
+NOTE: Depending on when you are reading this, there may be newer versions of this or a similar MPI module that you can use instead. You can browse available MPI modules using `module spider mpi`
 
+If you then run the "test simulation" command, it should work, but *using the new module* instead of the default `openmpi` install:
+
+```bash
+python -c "
+from hnn_core import neymotin_2020_model, MPIBackend, simulate_dipole
+with MPIBackend(n_procs=2):
+    simulate_dipole(neymotin_2020_model(), tstop=20)
+print('--> SUCCESS: The test worked')"
 ```
-source ~/oscar-install/activate-hnn-core-conda-env.sh
+
+If you want to load modules and activate your environment all in one go, then you can create such a script using:
+
+```bash
+echo $'source ~/hnn-core/.venv/bin/activate\nmodule load hpcx-mpi/2.25.1s-le4f' > ~/source-activate-venv-modules.sh
 ```
 
+This will create a script at `~/source-activate-venv-modules.sh` which you can run using
 
+```bash
+source ~/source-activate-venv-modules.sh
+```
+
+anytime that you want to both load the modules and the Python environment.
+
+# Deprecations
+
+If you want to view the old version of the scripts that still used `conda` etc., then click here: <https://github.com/jonescompneurolab/oscar-install/tree/guide-2.0>
